@@ -1,5 +1,8 @@
 import argparse
 import numpy as np
+import os
+import matplotlib.pyplot as plt
+
 
 from src.models import create_decision_tree_model
 from src.models import create_random_forest_model
@@ -42,6 +45,66 @@ def compute_binary_entropy(prob_array):
     p = np.clip(prob_array, 1e-15, 1.0 - 1e-15)
     return -(p * np.log2(p) + (1.0 - p) * np.log2(1.0 - p))
 
+def save_benchmark_plot(losses, composite_scores, instabilities, history_dict, output_path="assets/benchmark.png"):
+    os.makedirs(os.path.dirname(output_path), exist_ok=True)
+    plt.style.use("seaborn-v0_8-whitegrid")
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13, 5), dpi=300)
+
+    order = ["lr", "dt", "rf"]
+    labels = ["Logistic Regression\n(Champion)", "Decision Tree", "Random Forest"]
+    net_loss_vals = [losses[k] for k in order]
+    comp_risk_vals = [composite_scores[k] for k in order]
+
+    x = np.arange(len(order))
+    width = 0.35
+
+    rects1 = ax1.bar(x - width / 2, net_loss_vals, width, label="Net Financial Loss ($)", color="#4A90E2")
+    rects2 = ax1.bar(x + width / 2, comp_risk_vals, width, label="Composite Risk Score", color="#1B365D")
+
+    ax1.set_title("Cost & Composite Risk Comparison (Lower is Better)", fontsize=11, fontweight="bold")
+    ax1.set_xticks(x)
+    ax1.set_xticklabels(labels, fontsize=9.5)
+    ax1.set_ylabel("Cost ($) / Risk Score")
+    ax1.set_ylim(0, max(comp_risk_vals) * 1.18)
+    ax1.legend()
+
+    for rect in rects1 + rects2:
+        h = rect.get_height()
+        ax1.annotate(
+            f"{h:.1f}",
+            xy=(rect.get_x() + rect.get_width() / 2, h),
+            xytext=(0, 3),
+            textcoords="offset points",
+            ha="center",
+            fontsize=8.5,
+            fontweight="bold",
+        )
+
+    style_map = {
+        "lr": {"label": f"Logistic Regression (Instability: {instabilities['lr']:.4f})", "color": "#2E7D32"},
+        "dt": {"label": f"Decision Tree (Instability: {instabilities['dt']:.4f})", "color": "#D32F2F"},
+        "rf": {"label": f"Random Forest (Instability: {instabilities['rf']:.4f})", "color": "#F57C00"},
+    }
+
+    for code in order:
+        round_means = history_dict[code].mean(axis=1)
+        ax2.plot(
+            range(1, len(round_means) + 1),
+            round_means,
+            label=style_map[code]["label"],
+            color=style_map[code]["color"],
+            linewidth=2.0,
+            alpha=0.88,
+        )
+
+    ax2.set_title("Inter-Round Prediction Stability (50 Bootstrap Runs)", fontsize=11, fontweight="bold")
+    ax2.set_xlabel("Bootstrap Round (1 to 50)")
+    ax2.set_ylabel("Mean Predicted Fraud Probability")
+    ax2.legend(fontsize=8.5)
+
+    plt.tight_layout()
+    plt.savefig(output_path)
+    plt.close()
 
 def main():
     # -------------------------------------------------------------------------
@@ -76,6 +139,7 @@ def main():
     final_model_losses = {}
     final_model_instabilities = {}
     final_composite_scores = {}
+    all_models_history = {}
 
     # -------------------------------------------------------------------------
     # phase 2: monte carlo simulation and bootstrap data perturbation
@@ -104,6 +168,7 @@ def main():
         # phase 3: epistemic uncertainty (true inter-round model instability)
         # -------------------------------------------------------------------------
         predictions_matrix = np.array(all_rounds_probabilities)
+        all_models_history[model_code] = predictions_matrix
         mean_probabilities = np.mean(predictions_matrix, axis=0)
 
         total_entropy = compute_binary_entropy(mean_probabilities)
@@ -122,7 +187,7 @@ def main():
         financial_threshold = c_fp / (c_fp + c_fn)
         financial_decisions = (mean_probabilities >= financial_threshold).astype(int)
 
-        actual_frauds = y_test.astype(int)
+        actual_frauds = y_test.astype(int) 
         false_alarms = int(np.sum((financial_decisions == 1) & (actual_frauds == 0)))
         missed_frauds = int(np.sum((financial_decisions == 0) & (actual_frauds == 1)))
         total_financial_loss = (false_alarms * c_fp) + (missed_frauds * c_fn)
@@ -155,6 +220,8 @@ def main():
     print("\n[ANALYSIS RESULT AND DYNAMIC MODEL SELECTION]")
     print(f"     SELECTED CHAMPION MODEL: {model_pool[champion_model_code]['name']}")
     print("=" * 88 + "\n")
+    save_benchmark_plot(final_model_losses, final_composite_scores, final_model_instabilities, all_models_history)
+    print("[INFO] Benchmark visualization saved to assets/benchmark.png")
 
 
 if __name__ == "__main__":
