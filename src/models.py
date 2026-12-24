@@ -1,45 +1,47 @@
-from sklearn.tree import DecisionTreeClassifier
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
+from sklearn.tree import DecisionTreeClassifier
 
-# model overview:
-# - Logistic Regression: Linear model based on straight-line equations.
-# - Decision Tree: Single rule-based model using simple yes/no splits.
-# - Random Forest: Ensemble model combining multiple decision trees via majority voting.
+# model genel bakışı:
+# - Logistic Regression: Doğrusal denklemlere dayalı lineer model.
+# - Decision Tree: Basit evet/hayır ayrımları kullanan tekil kural tabanlı model.
+# - Random Forest: Birden fazla karar ağacını çoğunluk oylamasıyla birleştiren topluluk (ensemble) modeli.
 #
-# why these 3 models?
-# running dozens of models across 50 perturbation rounds would waste CPU and memory.
-# these three models have completely different mathematical structures, giving a clear
-# and balanced comparison on the same dataset.
+# neden bu 3 model?
+# 50 pertürbasyon turu boyunca onlarca model çalıştırmak CPU ve bellek israfına yol açardı.
+# bu üç model tamamen farklı matematiksel yapılara sahip olduğu için aynı veri seti üzerinde
+# net ve dengeli bir karşılaştırma imkanı sunar.
 
 
 def create_decision_tree_model(seed_value: int) -> DecisionTreeClassifier:
+  """
+    tek bir Decision Tree (Karar Ağacı) sınıflandırıcısı oluşturur.
+    - max_depth=5: eğitim verisini ezberlemeyi (overfitting) önler.
+    - güçlü yönü: çok hızlıdır ve yorumlanması kolaydır.
+    - zayıf yönü: yüksek varyanslıdır; verideki küçük değişikliklere karşı hassastır.
     """
-    creates a single Decision Tree classifier.
-    - max_depth=5: prevents memorizing the training data (overfitting).
-    - strength: very fast and easy to interpret.
-    - weakness: high variance; sensitive to small changes in data.
-    """
-    model = DecisionTreeClassifier(max_depth=5, random_state=seed_value)
-    return model
+  model = DecisionTreeClassifier(max_depth=5, random_state=seed_value)
+  return model
 
 
 def create_random_forest_model(seed_value: int) -> RandomForestClassifier:
+  """
+    50 bağımsız ağaçtan oluşan bir random forest modeli oluşturur.
+    - güçlü yönü: kararsızlığı azaltır; birden fazla ağaç tekil hataları düzeltir.
+    - zayıf yönü: tekil modellere kıyasla daha fazla CPU ve RAM kullanır.
     """
-    creates a random forest model with 50 independent trees.
-    - strength: reduces instability; multiple trees correct individual errors.
-    - weakness: uses more cpu and ram compared to single models.
-    """
-    model = RandomForestClassifier(n_estimators=50, max_depth=5, random_state=seed_value)
-    return model
+  model = RandomForestClassifier(
+      n_estimators=50, max_depth=5, random_state=seed_value
+  )
+  return model
 
 
 def create_logistic_regression_model(seed_value: int) -> LogisticRegression:
+  """
+    lineer bir logistic regression modeli oluşturur.
+    - max_iter=1000: çözücüye en iyi karar sınırını bulması için yeterli adım tanır.
+    - güçlü yönü: veri değişimlerine karşı çok kararlıdır; minimum kaynak tüketir.
+    - zayıf yönü: karmaşık ve doğrusal olmayan dolandırıcılık örüntülerini yakalayamaz.
     """
-    creates a linear logistic regression model.
-    - max_iter=1000: gives the solver enough steps to find the best boundary.
-    - strength: very stable against data changes; uses minimal resources.
-    - weakness: cnnot capture complex, non linear fraud patterns.
-    """
-    model = LogisticRegression(random_state=seed_value, max_iter=1000)
-    return model
+  model = LogisticRegression(random_state=seed_value, max_iter=1000)
+  return model
